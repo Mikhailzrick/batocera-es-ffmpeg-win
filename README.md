@@ -13,10 +13,6 @@ The SDK includes headers in `include`, import libraries in `lib` and five DLLs
 in `bin`. AppVeyor only needs to copy the five DLLs from `ffmpeg/x64/bin`
 beside `emulationstation.exe`.
 
-To test an existing build, download `ffmpeg-VERSION-win64-runtime.zip`.
-Check that all five DLL filenames match, close EmulationStation, back up the
-originals and replace them together.
-
 ## Build or publish on GitHub
 
 1. To change versions, update the FFmpeg filename and SHA-256 hash in [SHA256SUMS](SHA256SUMS) and push to `main`.

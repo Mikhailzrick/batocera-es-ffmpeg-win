@@ -1,4 +1,4 @@
-"""Package the SDK, the runtime-only ZIP and matching source archives."""
+"""Package the SDK and matching source archives."""
 import hashlib
 import re
 import sys
@@ -62,7 +62,6 @@ def package():
     sources.append((Path("SHA256SUMS"), "SHA256SUMS"))
     assets = [
         archive(out / f"{prefix}.zip", [(p, p.relative_to("out").as_posix()) for p in files]),
-        archive(out / f"{prefix}-runtime.zip", [(p, p.name) for p in dlls]),
         archive(out / f"ffmpeg-{version}-sources.zip", sources, ZIP_STORED),
     ]
     (out / "SHA256SUMS.txt").write_text("".join(f"{digest(p)}  {p.name}\n" for p in assets), newline="\n")
