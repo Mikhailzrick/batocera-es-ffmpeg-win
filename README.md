@@ -1,8 +1,7 @@
 # FFmpeg for RetroBat
 
-Lightweight Windows x64 builds of FFmpeg for EmulationStation video playback,
-audio and thumbnail extraction. GitHub Actions cross-compiles the SDK on Linux
-so AppVeyor can use the prebuilt libraries.
+Lightweight Windows x64 FFmpeg builds for RetroBat's EmulationStation.
+Cross-compiled on Linux through GitHub Actions.
 
 ## Update RetroBat
 
@@ -18,12 +17,12 @@ To test an existing build, download `ffmpeg-VERSION-win64-runtime.zip`.
 Check that all five DLL filenames match, close EmulationStation, back up the
 originals and replace them together.
 
-## Publish a new build
+## Build or publish on GitHub
 
-1. Update the FFmpeg filename and SHA-256 hash in [SHA256SUMS](SHA256SUMS).
-2. Push to `main` and check that the build passes.
-3. Open **Actions → Build Windows FFmpeg → Run workflow**, select `main`,
-   check **Publish** and run the workflow.
+1. To change versions, update the FFmpeg filename and SHA-256 hash in [SHA256SUMS](SHA256SUMS) and push to `main`.
+2. Open **Actions -> Build Windows FFmpeg -> Run workflow** and select `main`.
+3. Leave **Publish** unchecked to build and verify the SDK, or check it to also publish a release after verification.
+4. Click **Run workflow**. Download the ZIPs from the `windows-release-files` artifact on the completed run.
 
 For a new FFmpeg major version, review the DLL versions in [tests/verify.py](tests/verify.py)
 and rebuild EmulationStation against the new SDK.

@@ -6,9 +6,7 @@ on:
         description: Publish a GitHub Release in this repository after verification
         type: boolean
         default: false
-  push:
-    branches: [main]
-    tags: ['v*']
+
 permissions:
   contents: read
 
@@ -29,10 +27,6 @@ jobs:
         id: pin
         run: |
           version=$(bash build.sh --version)
-          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "Expected tag v$version" >&2
-            exit 1
-          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Cross-compile and verify the five import libraries
         run: bash build.sh --install
@@ -45,7 +39,7 @@ jobs:
 
   release:
     needs: linux
-    if: github.ref_type == 'tag' || (inputs.publish && github.ref_name == github.event.repository.default_branch)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -61,10 +55,13 @@ jobs:
           VERSION: ${{ needs.linux.outputs.version }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha 2>/dev/null || true)
-          if [[ -n "$tag_sha" && "$tag_sha" != "$GITHUB_SHA" ]]; then
-            echo "Tag v$VERSION already points to a different commit." >&2
-            exit 1
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')
+          if grep -Fxq "refs/tags/v$VERSION" <<< "$refs"; then
+            tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/v$VERSION" --jq .sha)
+            if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "Tag v$VERSION points to $tag_sha, but this build used $GITHUB_SHA." >&2
+              exit 1
+            fi
           fi
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "FFmpeg $VERSION for Windows x64" \
