@@ -1,114 +1,37 @@
-# FFmpeg for EmulationStation on Windows x64
+# FFmpeg for RetroBat
 
-Build a lightweight Windows x64 SDK for the Batocera and RetroBat EmulationStation
-FFmpeg player. The entire build runs on Linux using MinGW-w64. Normal ES builds
-use the prebuilt SDK. AppVeyor does not need to compile FFmpeg.
+Lightweight Windows x64 builds of FFmpeg for EmulationStation video playback,
+audio and thumbnail extraction. GitHub Actions cross-compiles the SDK on Linux
+so AppVeyor can use the prebuilt libraries.
 
-## Use a release
+## Update RetroBat
 
-Download **ffmpeg-VERSION-win64.zip** from this repository's Releases page.
-Extract it at the root of `batocera-emulationstation-win32-dependencies`.
-Replace the previous `ffmpeg/x64` directory as a unit to avoid mixing releases.
+1. Download `ffmpeg-VERSION-win64.zip` from the [latest release](https://github.com/Mikhailzrick/batocera-es-ffmpeg-win/releases/latest).
+2. Replace `ffmpeg/x64` in `batocera-emulationstation-win32-dependencies` by extracting the ZIP at the repository root.
+3. Commit the updated folder and build EmulationStation as usual.
 
-```text
-ffmpeg/x64/
-  bin/       Five Windows DLLs
-  include/   FFmpeg headers
-  lib/       .lib and .dll.a import libraries, plus .def export definitions
-```
+The SDK includes headers in `include`, import libraries in `lib` and five DLLs
+in `bin`. AppVeyor only needs to copy the five DLLs from `ffmpeg/x64/bin`
+beside `emulationstation.exe`.
 
-The ES FFmpeg branch looks for this layout. For a standalone SDK, set
-`-DFFMPEG_ROOT=C:/path/to/ffmpeg/x64` when configuring ES. Use a fresh CMake
-build directory when changing SDKs. Copy the five DLLs from `bin` beside
-`emulationstation.exe`. AppVeyor only needs to stage these runtime files.
+To test an existing build, download `ffmpeg-VERSION-win64-runtime.zip`.
+Check that all five DLL filenames match, close EmulationStation, back up the
+originals and replace them together.
 
-The **-runtime.zip** contains the same five DLLs at its root for testing an
-existing compatible x64 executable. Close ES, back up the original five files
-and replace them together. Check theme playback, audio, looping, rapid navigation
-and thumbnails. Restore the backup to roll back. Check DLL major versions before
-swapping libraries. VLC builds require the ES FFmpeg changes first.
+## Publish a new build
 
-## Build or publish from GitHub
+1. Update the FFmpeg filename and SHA-256 hash in [SHA256SUMS](SHA256SUMS).
+2. Push to `main` and check that the build passes.
+3. Open **Actions → Build Windows FFmpeg → Run workflow**, select `main`,
+   check **Publish** and run the workflow.
 
-1. Push the repository to GitHub or fork it. Enable Actions on the fork if prompted.
-2. Open **Actions → Build Windows FFmpeg → Run workflow** on the default branch.
-3. Leave **Publish** unchecked for a test run. Download **windows-release-files**
-   from the completed run. Extract that artifact to get the SDK and runtime ZIPs.
-4. To publish, run again with **Publish** checked. The release is created in
-   the repository running the job, using its built-in GitHub token. Only the
-   release job requests write access. No personal token is needed.
+For a new FFmpeg major version, review the DLL versions in [tests/verify.py](tests/verify.py)
+and rebuild EmulationStation against the new SDK.
 
-Pushing to `main` also builds and verifies the SDK. Pushing a matching tag such as
-`v9.0.3` publishes automatically after verification. Use one publishing method
-per version. The workflow does not replace existing releases. Release assets
-also include the upstream source archives and SHA-256 checksums. GitHub's
-automatically generated source downloads contain this project's build scripts.
+## Build locally
 
-## Update FFmpeg
+On Debian 13 x64, run `./build.sh --install` once to install the tools and build.
+For subsequent builds, run `./build.sh`. The SDK appears in `out/ffmpeg/x64`
+and the release ZIPs in `dist/`.
 
-Edit the FFmpeg line in `SHA256SUMS`. Change the archive filename and the
-corresponding SHA-256 digest together. Use a verified [FFmpeg release](https://ffmpeg.org/releases/)
-or the hash from Batocera's pinned Buildroot package. Commit and push the change.
-The build derives download URLs, filenames and release tags from that file.
-No workflow edits are needed for a compatible patch release.
-
-For a major ABI change, review the DLL list in `tests/verify.py` and the functions in
-`tests/es-symbols.txt`. Rebuild ES against the new SDK. Review the build
-configuration and notices when updating dependencies.
-
-## Build locally on Linux
-
-The GitHub workflow uses Debian 13 on x86-64 with the POSIX variant of
-MinGW-w64 GCC. The reference build used GCC 14.2.0, binutils 2.44 and NASM
-2.16.03. Package revisions can change, so binary hashes can vary between builds.
-From the repository root on Debian 13, run the following.
-
-```sh
-./build.sh --install
-```
-
-This installs the cross-compiler and tools (using sudo when needed), then builds. Run
-`./build.sh` on subsequent builds. Set `JOBS=4` to limit parallel jobs.
-`./build.sh --version` prints the pinned version. `./build.sh --fetch-only`
-downloads and checks the source archives in `cache/`. To work offline, put
-the exact archives listed in `SHA256SUMS` in that directory first.
-
-The SDK is in `out/ffmpeg/x64` and the ZIPs are in `dist/`.
-
-## Import libraries and Visual Studio
-
-FFmpeg invokes GNU `dlltool` to generate the five `.lib` files. The build moves
-them from `bin` to `lib`. It cross-links a small Windows executable explicitly
-against those files and checks the DLL names with `objdump`. This validates
-MinGW linking. Microsoft `link.exe` compatibility still needs confirmation
-with a native ES build. A successful DLL swap checks runtime compatibility only.
-
-If a linker rejects the import libraries, keep the DLLs and regenerate the
-libraries from the bundled definitions. From `ffmpeg/x64/lib` on Linux with
-LLVM installed, run:
-
-```bash
-for def in *-*.def; do
-    llvm-dlltool -m i386:x86-64 -d "$def" -D "${def%.def}.dll" -l "${def%-*}.lib"
-done
-```
-
-Alternatively, from the same directory in an x64 Visual Studio Native Tools
-Command Prompt, run:
-
-```bat
-for %F in (*-*.def) do @for /f "tokens=1 delims=-" %L in ("%~nF") do lib.exe /nologo /machine:x64 /name:%~nF.dll /def:"%F" /out:"%L.lib"
-```
-
-## Build profile
-
-The pinned build uses FFmpeg's available built-in decoders and demuxers,
-dav1d for AV1 and zlib. It retains networking with Schannel, D3D11VA and
-DXVA2 support. ES must explicitly enable hardware decoding to use it. Encoding,
-muxing, avfilter, capture devices, command-line programs and debug symbols are
-disabled. See `flags` and the generated `configuration.txt`.
-
-The build checks x64 architecture, DLL dependencies, export definitions,
-the functions used by ES commit `c2d31e7cf`, and the five import libraries.
-No Windows runner or playback tests are required. Keep the matching notices,
-build recipe and upstream source archives available when distributing binaries.
+See [flags](flags) for the FFmpeg build options.
