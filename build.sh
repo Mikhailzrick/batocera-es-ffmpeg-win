@@ -34,16 +34,25 @@ esac
 
 mkdir -p "$cache"
 fetch() {
-    local url=$1 file="$cache/${1##*/}" hash
+    local url file="$cache/${1##*/}" hash
     hash=$(awk -v name="${file##*/}" '$2 == name {print $1}' SHA256SUMS)
-    if [[ ! -f "$file" ]]; then
-        curl --fail --location --retry 3 --proto '=https' "$url" -o "$file.part"
-        printf '%s  %s\n' "$hash" "$file.part" | sha256sum -c -
-        mv "$file.part" "$file"
-    fi
+    if [[ -f "$file" ]]; then return 0; fi
+    for url in "$@"; do
+        echo "Downloading $url"
+        if curl --fail --location --retry 3 --proto '=https' "$url" -o "$file.part" &&
+            printf '%s  %s\n' "$hash" "$file.part" | sha256sum -c -; then
+            mv "$file.part" "$file"
+            return 0
+        fi
+        rm -f "$file.part"
+        echo "Download or checksum failed for $url" >&2
+    done
+    return 1
 }
 fetch "https://ffmpeg.org/releases/$ffmpeg"
-fetch "https://zlib.net/fossils/$zlib"
+zv=${zlib#zlib-}
+fetch "https://github.com/madler/zlib/releases/download/v${zv%.tar.*}/$zlib" \
+      "https://zlib.net/fossils/$zlib"
 dv=${dav1d#dav1d-}
 fetch "https://download.videolan.org/pub/videolan/dav1d/${dv%.tar.*}/$dav1d"
 (cd "$cache" && sha256sum -c "$root/SHA256SUMS")
