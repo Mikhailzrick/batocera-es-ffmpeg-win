@@ -1,0 +1,6 @@
+--arch=x86_64 --target-os=mingw32 --cross-prefix=x86_64-w64-mingw32-
+--enable-shared --disable-static --disable-programs --disable-doc --disable-debug
+--disable-autodetect --disable-avfilter --disable-avdevice --enable-network --enable-schannel
+--disable-encoders --disable-muxers
+--enable-d3d11va --enable-dxva2 --enable-zlib --extra-ldflags=-static-libgcc
+--enable-libdav1d --pkg-config=pkg-config --pkg-config-flags=--static

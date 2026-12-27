@@ -1,0 +1,72 @@
+name: Build Windows FFmpeg
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub Release in this repository after verification
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    container: debian:13
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.pin.outputs.version }}
+    steps:
+      - name: Install checkout prerequisites
+        run: apt-get update && apt-get install -y git ca-certificates
+      - uses: actions/checkout@v7
+      - name: Check the release version
+        id: pin
+        run: |
+          version=$(bash build.sh --version)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected tag v$version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cross-compile and verify the five import libraries
+        run: bash build.sh --install
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-files
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: linux
+    if: github.ref_type == 'tag' || (inputs.publish && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-release-files
+          path: dist
+      - name: Publish to this repository
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.linux.outputs.version }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha 2>/dev/null || true)
+          if [[ -n "$tag_sha" && "$tag_sha" != "$GITHUB_SHA" ]]; then
+            echo "Tag v$VERSION already points to a different commit." >&2
+            exit 1
+          fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "FFmpeg $VERSION for Windows x64" \
+            --notes "Extract ffmpeg-$VERSION-win64.zip into the Windows dependency repo. The runtime ZIP contains only the five DLLs for an existing compatible build. Source archives and hashes are included as separate downloads." \
+            "ffmpeg-$VERSION-win64.zip" "ffmpeg-$VERSION-win64-runtime.zip" "ffmpeg-$VERSION-sources.zip" SHA256SUMS.txt
