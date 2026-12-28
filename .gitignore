@@ -4,3 +4,8 @@
 *.obj
 *.exe
 /dist/
+/overlay/
+/vcpkg/
+/vcpkg_installed/
+/vcpkg_installed_x86/
+/output/

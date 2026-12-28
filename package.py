@@ -20,14 +20,7 @@ def archive(path, entries, compression=ZIP_DEFLATED):
     return path
 
 
-def package():
-    pins = {name: sha for sha, name in (line.split() for line in Path("SHA256SUMS").read_text().splitlines())}
-    release, = [name for name in pins if name.startswith("ffmpeg-")]
-    version = release.removeprefix("ffmpeg-").split(".tar.")[0]
-    sdk = Path("out/ffmpeg/x64")
-    prefix = f"ffmpeg-{version}-win64"
-    out = Path("dist")
-    out.mkdir(exist_ok=True)
+def sdk_files(sdk, version):
     dlls = sorted((sdk / "bin").glob("*.dll"))
     if len(dlls) != 5:
         sys.exit("Expected exactly five runtime DLLs")
@@ -53,6 +46,18 @@ def package():
     files.extend(sdk / name for name in (
         "flags", "SHA256SUMS", "DLL-SHA256SUMS.txt", "configuration.txt",
         "MinGW-notices.txt", "COPYING.LGPLv2.1", "zlib-LICENSE.txt", "dav1d-COPYING.txt"))
+    return files
+
+
+def package():
+    pins = {name: sha for sha, name in (line.split() for line in Path("SHA256SUMS").read_text().splitlines())}
+    release, = [name for name in pins if name.startswith("ffmpeg-")]
+    version = release.removeprefix("ffmpeg-").split(".tar.")[0]
+    root = Path("out/ffmpeg")
+    files = [file for arch in ("x64", "x86") for file in sdk_files(root / arch, version)]
+    prefix = f"ffmpeg-{version}-windows"
+    out = Path("dist")
+    out.mkdir(exist_ok=True)
     sources = []
     for name, sha in pins.items():
         path = Path("cache") / name
@@ -61,7 +66,7 @@ def package():
         sources.append((path, name))
     sources.append((Path("SHA256SUMS"), "SHA256SUMS"))
     assets = [
-        archive(out / f"{prefix}.zip", [(p, p.relative_to("out").as_posix()) for p in files]),
+        archive(out / f"{prefix}.zip", [(p, p.relative_to(root).as_posix()) for p in files]),
         archive(out / f"ffmpeg-{version}-sources.zip", sources, ZIP_STORED),
     ]
     (out / "SHA256SUMS.txt").write_text("".join(f"{digest(p)}  {p.name}\n" for p in assets), newline="\n")

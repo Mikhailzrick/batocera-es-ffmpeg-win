@@ -28,7 +28,7 @@ jobs:
         run: |
           version=$(bash build.sh --version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Cross-compile and verify the five import libraries
+      - name: Cross-compile and verify both x64 and x86 SDKs
         run: bash build.sh --install
       - uses: actions/upload-artifact@v7
         with:
@@ -64,6 +64,6 @@ jobs:
             fi
           fi
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "FFmpeg $VERSION for Windows x64" \
-            --notes "Extract ffmpeg-$VERSION-win64.zip into the Windows dependency repo. Source archives and hashes are included as separate downloads." \
-            "ffmpeg-$VERSION-win64.zip" "ffmpeg-$VERSION-sources.zip" SHA256SUMS.txt
+            --title "FFmpeg $VERSION for Windows x64 and x86" \
+            --notes "Extract ffmpeg-$VERSION-windows.zip into the ffmpeg folder of the Windows dependency repo. Source archives and hashes are included as separate downloads." \
+            "ffmpeg-$VERSION-windows.zip" "ffmpeg-$VERSION-sources.zip" SHA256SUMS.txt

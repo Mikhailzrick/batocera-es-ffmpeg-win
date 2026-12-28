@@ -1,4 +1,4 @@
-"""Inspect the x64 PE files without running Windows code."""
+"""Inspect the Windows PE files without running Windows code."""
 from pathlib import Path
 import re
 import shutil
@@ -6,7 +6,9 @@ import subprocess
 import sys
 
 sdk = Path(sys.argv[1])
-objdump = shutil.which("x86_64-w64-mingw32-objdump") or "objdump"
+arch = sys.argv[3]
+target, pe = {"x64": ("x86_64", "pei-x86-64"), "x86": ("i686", "pei-i386")}[arch]
+objdump = shutil.which(f"{target}-w64-mingw32-objdump") or "objdump"
 versions = {"avcodec": 63, "avformat": 63, "avutil": 61, "swresample": 7, "swscale": 10}
 expected = {f"{name}-{v}.dll" for name, v in versions.items()}
 system = set("kernel32 msvcrt ole32 crypt32 ncrypt secur32 ws2_32 bcrypt user32 advapi32 shell32 gdi32 oleaut32".split())
@@ -23,8 +25,8 @@ for name, version in versions.items():
         if not path.is_file() or not path.stat().st_size:
             sys.exit(f"Missing SDK file: {path}")
     info = subprocess.check_output([objdump, "-p", dll], text=True)
-    if "file format pei-x86-64" not in info:
-        sys.exit(f"Expected an x64 DLL: {dll}")
+    if f"file format {pe}" not in info:
+        sys.exit(f"Expected {arch} DLL: {dll}")
     imports = set(re.findall(r"DLL Name:\s+(\S+)", info.lower(), re.I))
     extra = imports - expected - {s + ".dll" for s in system}
     if extra or not imports:
@@ -46,6 +48,8 @@ if required - exports:
 print(f"{len(required)} ES functions found. Total {total / 2**20:.2f} MiB.")
 
 info = subprocess.check_output([objdump, "-p", sys.argv[2]], text=True)
+if f"file format {pe}" not in info:
+    sys.exit(f"Expected {arch} test executable")
 linked = set(re.findall(r"DLL Name:\s+(\S+)", info.lower(), re.I))
 if not expected <= linked:
     sys.exit(f"Missing FFmpeg imports in linked executable: {sorted(expected - linked)}")
